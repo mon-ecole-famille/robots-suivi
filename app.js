@@ -152,7 +152,7 @@
     const syms = Object.keys(DATA.syms); if (!syms.includes(SYM)) SYM = syms[0];
     $('#tabs').innerHTML = syms.map(s => `<button data-s="${esc(s)}" class="${s === SYM ? 'on' : ''}">${esc(DATA.syms[s].label || s.replace('USDT', ''))}</button>`).join('');
     const s = S(), key = SYM + DATA.updated;
-    $('#sum').textContent = `${s.lev > 1 ? `Arène risquée : bougies de ${dur(1)}, levier ×${s.lev} (gains et pertes multipliés par ${s.lev}, un robot à zéro est éliminé). ` : `Bougies de ${dur(1)}, sans levier. `}Départ le ${when(s.since)} · ${DATA.runs} passage${DATA.runs > 1 ? 's' : ''} du serveur · ${s.gen} générations d'apprentissage · dernier passage ${ago(DATA.updated)}. Garder la crypto sans rien faire aurait donné ${pc(s.bh)}.${s.nextReview ? ` Prochaine revue des réglages : ${when(s.nextReview)}.` : ''}`;
+    $('#sum').textContent = `${s.lev > 1 ? `Arène risquée : bougies de ${dur(1)}, levier ×${s.lev} (gains et pertes multipliés par ${s.lev}, un robot à zéro est éliminé). ` : `Bougies de ${dur(1)}, sans levier. `}Départ le ${when(s.since)} · ${DATA.runs} passage${DATA.runs > 1 ? 's' : ''} du serveur · ${s.gen} générations d'apprentissage · dernier passage ${ago(DATA.updated)}. Garder l'actif sans rien faire aurait donné ${pc(s.bh)}.${s.nextReview ? ` Prochaine revue des réglages : ${when(s.nextReview)}.` : ''}`;
     if (key !== viewKey) {
       viewKey = key;
       $('#room').innerHTML = s.bots.map((b, k) => `<article class="desk">
@@ -214,6 +214,7 @@
   function stopLive() { if (LV.ws) { LV.ws.onclose = null; LV.ws.close(); LV.ws = null; } if (LV.model) { LV.model.dispose(); LV.model = null; } LV.sym = null; LV.px = null; LV.cur = null; LV.bpx = null; LV.baseNN = null; LV.intent = {}; }
   async function startLive() {
     if (!online || !S() || !TOKEN) return;
+    if (S().src === 'yahoo') { stopLive(); return; }   // marchés classiques : pas de flux en direct, résultats du dernier passage
     try { await loadEngine(); } catch (x) { $('#aiTxt').textContent = 'Le moteur des robots n\'a pas pu être chargé. Réessaie avec « Actualiser ».'; return; }
     if (LV.sym !== SYM) {
       stopLive(); LV.sym = SYM; const mk = MK();
@@ -341,7 +342,7 @@
     const b = s.bots[k], g = b.g || { m: 0 }, q = th && th.q != null ? th.q : s.aiP;
     $('#gLo').style.left = (50 - g.m * 100) + '%'; $('#gHi').style.left = (50 + g.m * 100) + '%';
     if (q != null) { $('#gP').style.left = Math.max(0, Math.min(100, q * 100)) + '%'; set('aiPct', `${num(q * 100)} % de chances de hausse d'ici ${dur(s.H || 4)}`); }
-    set('aiTxt', th && th.q != null ? `Calcul en direct avec le cerveau entraîné à ${hm(s.t0 + (MIN[MK().itv] || 60) * 6e4)} : la probabilité bouge avec chaque variation du cours.` : DATA.tf === false ? 'L\'IA n\'a pas pu tourner au dernier passage du serveur.' : online ? 'Chargement du cerveau de l\'IA…' : 'Hors ligne : dernière probabilité calculée par le serveur.');
+    set('aiTxt', th && th.q != null ? `Calcul en direct avec le cerveau entraîné à ${hm(s.t0 + (MIN[MK().itv] || 60) * 6e4)} : la probabilité bouge avec chaque variation du cours.` : S().src === 'yahoo' ? 'Marché classique (bougies journalières) : pas de cours en direct, probabilité calculée au dernier passage du serveur.' : DATA.tf === false ? 'L\'IA n\'a pas pu tourner au dernier passage du serveur.' : online ? 'Chargement du cerveau de l\'IA…' : 'Hors ligne : dernière probabilité calculée par le serveur.');
     const o = th ? th.out[k] : null;
     const cards = [['Probabilité de hausse', q == null ? '—' : num(q * 100) + ' %'], ['Si la bougie fermait', o ? posTxt(o.it.pos) : '—'], ['Position actuelle', posTxt((b.st || b.live).pos)], ['Capital fictif', eur(caps[k])], ['Depuis le départ', pc(caps[k] / start - 1)], ['Score test', num(b.test.sh, 2)]];
     const html = cards.map(([a, v], j) => `<div class="desk"><span class="note">${a}</span><div class="cap" style="font-size:22px">${esc(v)}</div></div>`).join('');

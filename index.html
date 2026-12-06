@@ -152,17 +152,17 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <section class="band guide"><div class="w">
 <h2>Guide</h2>
 <details><summary>Comment fonctionne le système</summary>
-<p>Un robot serveur tourne seul deux fois par heure sur GitHub, même téléphone éteint. À chaque passage, il récupère les vrais cours Binance de BTC, ETH, SOL, BNB, XRP et DOGE en bougies d'1 heure, et de BTC, ETH et SOL en bougies de 15 minutes pour l'arène risquée. Il joue la dernière heure avec les réglages décidés avant elle, pour qu'aucun robot ne voie l'avenir. Puis tous les robots et l'IA continuent d'apprendre sur les données à jour. Une fois par jour, chaque robot n'adopte de nouveaux réglages que s'ils sont nettement meilleurs que les siens sur des données qu'il n'a jamais vues. Le reste du temps, il garde sa stratégie, ce qui permet de juger ses résultats.</p>
-<p>Chaque robot gère 10 000 € fictifs par crypto. Aucun ordre réel n'est passé. Les frais réels de Binance (0,1 % par ordre) sont déduits.</p>
+<p>Un robot serveur tourne seul deux fois par heure sur GitHub, même téléphone éteint. À chaque passage, il récupère les vrais cours Binance de BTC, ETH, SOL, BNB, XRP et DOGE en bougies d'1 heure, et de BTC, ETH et SOL en bougies de 15 minutes pour l'arène risquée. Il suit aussi des marchés classiques en bougies journalières (Yahoo Finance) : l'indice américain S&amp;P 500, l'indice français CAC 40, l'or et l'euro/dollar. Il joue la dernière heure avec les réglages décidés avant elle, pour qu'aucun robot ne voie l'avenir. Puis tous les robots et l'IA continuent d'apprendre sur les données à jour. Une fois par semaine, chaque robot n'adopte de nouveaux réglages que s'ils sont nettement meilleurs que les siens sur des données qu'il n'a jamais vues. Le reste du temps, il garde sa stratégie, ce qui permet de juger ses résultats.</p>
+<p>Chaque robot gère 10 000 € fictifs par marché. Aucun ordre réel n'est passé. Les frais réels de Binance (0,1 % par ordre) sont déduits.</p>
 <p>Cette appli reçoit le cours en direct et recalcule chaque seconde le capital de chaque robot, ainsi que ce qu'il déciderait à la prochaine clôture.</p></details>
 <details><summary>Comment les robots évitent de tricher</summary>
 <ul><li><b>Trois tranches de données</b> : les 60 % les plus anciens servent à apprendre, les 20 % suivants à choisir les réglages, et les 20 % les plus récents au score test. Un robot n'est jamais noté sur ce qu'il a appris.</li>
 <li><b>Régularité exigée</b> : un réglage est jugé sur plusieurs périodes séparées. S'il ne brille que sur une seule, il est pénalisé.</li>
-<li><b>Examen sur les autres cryptos</b> : un réglage trouvé sur BTC doit aussi tenir sur ETH, SOL, BNB, XRP et DOGE pour être adopté.</li>
+<li><b>Examen sur les autres marchés</b> : un réglage trouvé sur BTC doit aussi tenir sur ETH, SOL, BNB, XRP et DOGE (et un réglage trouvé sur le S&amp;P 500 doit tenir sur le CAC 40, l'or et l'euro/dollar) pour être adopté.</li>
 <li><b>Frais doublés pendant l'apprentissage</b> : les stratégies qui tradent sans arrêt sont écartées d'office.</li>
 <li><b>Durée minimale</b> : chaque robot garde un trade un nombre minimal de bougies, qu'il apprend lui-même, sauf si son stop est touché.</li>
 <li><b>Mise selon le risque</b> : quand le marché s'agite, le robot mise une plus petite part de son capital (de 10 % à 100 %).</li>
-<li><b>Veille</b> : chaque jour, un robot dont le meilleur réglage perd sur les données récentes jamais vues arrête de trader. Il continue d'apprendre et reprend dès qu'il trouve un avantage prouvé. Ne rien faire vaut mieux que perdre en frais.</li>
+<li><b>Veille</b> : à chaque revue hebdomadaire, un robot ne trade que si, sur des données récentes jamais vues, son score dépasse 0,5 avec au moins 10 trades et un gain net après frais. Sinon il arrête de trader. Il continue d'apprendre et reprend dès qu'il trouve un avantage prouvé. Ne rien faire vaut mieux que perdre en frais.</li>
 <li><b>Pause de sécurité</b> : un robot qui perd 5 % en 24 h coupe sa position et attend la fenêtre suivante.</li></ul></details>
 <details><summary>Les informations utilisées</summary>
 <ul><li><b>Prix</b> : les cours de clôture de chaque bougie (Binance).</li>
@@ -185,7 +185,7 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <li><b>Score réel</b> : le même calcul sur ses trades fictifs en direct, affiché à partir de 10 trades. C'est le seul juge qui compte.</li>
 <li><b>Détecteur de surapprentissage</b> : un robot très bon en test (au-dessus de 1) mais perdant en réel a appris par cœur au lieu de comprendre. L'appli l'affiche avec ⚠.</li>
 <li><b>Mise</b> : la part du capital engagée dans le trade en cours.</li>
-<li><b>Achat-conservation</b> : ce qu'aurait donné le simple fait de garder la crypto. Un robot utile doit faire mieux, avec moins de risque.</li></ul></details>
+<li><b>Achat-conservation</b> : ce qu'aurait donné le simple fait de garder l'actif (crypto, indice, or ou devise). Un robot utile doit faire mieux, avec moins de risque.</li></ul></details>
 <details><summary>L'arène risquée (15 min, levier ×3)</summary>
 <p>Les onglets « risqué » font trader les mêmes robots sur des bougies de 15 minutes, avec un effet de levier ×3 : chaque variation du cours compte triple, en gain comme en perte, frais compris. Le serveur les fait réapprendre toutes les 30 minutes sur les cours les plus récents.</p>
 <p>Un robot dont le capital tombe à zéro est éliminé. L'apprentissage pénalise les grosses chutes, donc les robots apprennent aussi à doser le risque. C'est l'arène la plus instructive, mais aussi la plus dangereuse : un résultat brillant ici sur quelques jours ne prouve rien.</p></details>
