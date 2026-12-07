@@ -21,7 +21,7 @@
   const hms = t => new Date(t).toLocaleTimeString('fr-FR');
   const when = t => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ago = t => { const m = R((Date.now() - t) / 6e4); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 2880 ? `il y a ${R(m / 60)} h` : `le ${when(t)}`; };
-  const isTrap = n => /Piège/.test(n);
+  const isTrap = n => /Piège/.test(n), isWitness = n => /Piège|Hasard/.test(n);   // témoins : ils servent de comparaison, pas de modèle
 
   const INFO = [
     ['Tendance', 'Suit la tendance : il achète quand la moyenne des prix récents passe au-dessus de la moyenne plus longue, et vend dans le cas inverse.'],
@@ -32,8 +32,11 @@
     ['IA neuronale', 'Réseau de neurones TensorFlow.js qui estime la probabilité que le cours monte dans les 4 prochaines bougies, à partir du prix, des volumes, du flux acheteurs, du BTC, de l\'heure et des taux de financement. Réentraîné chaque jour.'],
     ['Conseil (vote)', 'Fait voter les 6 robots précédents et ne suit que les décisions assez majoritaires.'],
     ['Piège 95 %', 'Robot témoin : il vise un taux de réussite énorme avec de tout petits gains et de grosses pertes, pour montrer que 95 % de réussite ne veut rien dire.'],
-    ['Flux acheteurs', 'Observe qui pousse le marché : il achète quand les acheteurs pressés dominent nettement avec un volume inhabituel, et vend quand ce sont les vendeurs.']
+    ['Flux acheteurs', 'Observe qui pousse le marché : il achète quand les acheteurs pressés dominent nettement avec un volume inhabituel, et vend quand ce sont les vendeurs.'],
+    ['Hasard', 'Robot témoin : il achète et vend au hasard, à peu près aussi souvent que les autres et avec les mêmes frais. Un robot qui ne fait pas mieux que lui n\'a rien appris.'],
+    ['Allocateur', 'Répartit 10 000 € fictifs entre les robots actifs, selon leurs résultats des 7 derniers jours rapportés au risque. Jamais plus de 25 % sur un robot, au moins 20 % en liquide, rien sur un robot en veille ou arrêté.']
   ];
+  const infoOf = n => (INFO.find(x => x[0] === n) || ['', ''])[1];
   $('#guideBots').innerHTML = INFO.map(([n, t]) => `<li><b>${n}</b> : ${t}</li>`).join('');
 
   /* ---------- Stockage et chiffrement ---------- */
@@ -178,9 +181,10 @@
 <div class="row"><span>Depuis le départ</span><span id="chg-${k}">—</span></div>
 <div class="row"><span>Trade en cours</span><span id="open-${k}">—</span></div>
 <div class="row"><span>Si la bougie fermait maintenant</span><span id="int-${k}" class="chg">—</span></div>
-<div class="row"><span>Score réel / test</span><span>${ovf(b)}</span></div>
+<div class="row"><span>Score réel / test</span><span>${ovf(b)}</span></div>${b.vsHasard != null ? `
+<div class="row"><span>Face à Hasard</span><span class="${cls(b.vsHasard)}">${b.vsHasard >= 0 ? '+' : ''}${num(b.vsHasard * 100)} points</span></div>` : ''}
 <div class="why" id="why-${k}"></div>
-<details><summary>Comment je décide</summary><p class="note">${esc((INFO[k] || ['', ''])[1])}</p><p class="note">${esc(settings(k, b.g || {}))}</p><p class="note">Réglages adoptés ${b.since ? 'le ' + when(b.since) : 'au départ'}. Score test : ${num(b.test.sh, 2)} · ${b.live.tr} trade${b.live.tr > 1 ? 's' : ''} fictif${b.live.tr > 1 ? 's' : ''} depuis le départ.</p></details>
+<details><summary>Comment je décide</summary><p class="note">${esc(infoOf(b.name))}</p><p class="note">${esc(b.kind ? partsTxt(b, s) : settings(k, b.g || {}))}</p><p class="note">${b.kind ? `Départ le ${when(b.since)}` : `Réglages adoptés ${b.since ? 'le ' + when(b.since) : 'au départ'}. Score test : ${num(b.test.sh || 0, 2)}`} · ${b.live.tr} trade${b.live.tr > 1 ? 's' : ''} fictif${b.live.tr > 1 ? 's' : ''} depuis le départ.</p></details>
 </article>`).join('');
       $('#leg').innerHTML = s.bots.map(b => `<span><i style="background:${colOf(b.col)}"></i>${esc(b.name)}</span>`).join('');
       renderLog(); drawChart();
@@ -189,7 +193,14 @@
   }
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.s !== SYM) { SYM = b.dataset.s; viewKey = ''; buildView(); startLive(); } };
 
+  /* Comment l'Allocateur a réparti son argent. */
+  function partsTxt(b, s) {
+    if (b.kind !== 'alloc') return '';
+    const p = (b.parts || []).map((x, k) => [x, s.bots[k] ? s.bots[k].name : '']).filter(x => x[0] > .001).sort((x, y) => y[0] - x[0]);
+    return `Répartition actuelle : ${p.map(([x, n]) => `${n} ${R(x * 100)} %, `).join('')}liquide ${R((b.liquide ?? 1) * 100)} %.`;
+  }
   function ovf(b) {
+    if (b.kind) return b.live.tr < 10 ? `trop tôt (${b.live.tr}/10 trades)` : `${num(b.live.sh || 0, 2)} / —`;
     const l = b.live, t = b.test.sh, base = `${num(l.sh || 0, 2)} / ${num(t, 2)}`;
     if (l.tr < 10) return `${base} · trop tôt (${l.tr}/10 trades)`;
     if (t > 1 && (l.sh || 0) < 0) return `${base} · ⚠ surapprentissage probable`;
@@ -221,6 +232,8 @@
       const code = await fetchJSON('engine.js?ref=main', true);
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       await loadScript(url); URL.revokeObjectURL(url); E = window.Engine;
+      /* Sans cette variable, TensorFlow.js se rabat sur du code évalué, que la politique de sécurité de la page interdit : l'IA ne démarrait pas. */
+      window.regeneratorRuntime = null;
       try { await loadScript(TFJS, TFJS_SRI); TF = window.tf; await TF.setBackend('cpu'); } catch (x) { TF = null; }
     })().catch(x => { enginePromise = null; throw x; });
     return enginePromise;
@@ -338,20 +351,23 @@
     s.bots.forEach((b, k) => {
       const st = b.st || { pos: b.live.pos };
       set(`cap-${k}`, eur(caps[k])); set(`chg-${k}`, pc(caps[k] / start - 1), cls(caps[k] / start - 1));
-      set(`pos-${k}`, b.g && b.g.off && !st.pos ? 'Veille' : posTxt(st.pos), 'badge b' + st.pos);
-      set(`open-${k}`, st.dead ? 'éliminé (capital à zéro)' : st.pause ? 'en pause (−5 % sur 24 h)' : st.pos && st.entry ? `${posTxt(st.pos)} à ${usd(st.entry)} · ${pc(st.pos * lev * (st.size || 1) * (px / st.entry - 1), 2)} · mise ${R((st.size || 1) * 100)} %` : 'aucun');
-      if (th) {
+      set(`pos-${k}`, st.stop || st.dead ? 'Arrêté' : b.g && b.g.off && !st.pos ? 'Veille' : posTxt(st.pos), 'badge b' + st.pos);
+      set(`open-${k}`, st.dead ? 'éliminé (capital à zéro)' : st.stop ? 'arrêté (perte de plus de 15 %)' : b.kind === 'alloc' ? `${R((1 - (b.liquide ?? 1)) * 100)} % confiés aux robots` : st.pause ? 'en pause (−5 % sur 24 h)' : st.pos && st.entry ? `${posTxt(st.pos)} à ${usd(st.entry)} · ${pc(st.pos * lev * (st.size || 1) * (px / st.entry - 1), 2)} · mise ${R((st.size || 1) * 100)} %` : 'aucun');
+      if (b.kind) {   // Hasard et Allocateur : décidés par le serveur seulement
+        set(`int-${k}`, b.kind === 'alloc' ? 'Suit ses robots' : 'Tirage au sort', 'chg');
+        set(`why-${k}`, b.kind === 'alloc' ? partsTxt(b, s) : 'Témoin : il joue au hasard, avec les mêmes frais que les autres.');
+      } else if (th) {
         const o = th.out[k], ip = o.it.pos, ch = ip !== st.pos;
-        set(`int-${k}`, (o.it.why === 'elimine' ? 'Éliminé' : o.it.why === 'pause' ? 'En pause' : o.it.why === 'veille' ? 'En veille' : o.it.why === 'maintien' ? `Garde sa position (durée minimale)` : o.it.why === 'stop' ? 'Stop : sortirait' : o.it.why === 'objectif' ? 'Objectif : encaisserait' : ch ? `Passerait à ${posTxt(ip)}` : `Resterait ${posTxt(ip)}`), ch ? 'chg pos' : 'chg');
-        set(`why-${k}`, b.g && b.g.off ? `En veille : son meilleur réglage ne gagne pas sur les données récentes jamais vues (score ${num(b.g.score || 0, 2)}). Il ne trade plus jusqu'à trouver un avantage prouvé. Pour info : ${o.why}` : o.why);
-        if (LV.intent[k] !== undefined && LV.intent[k] !== ip) addLog(`${b.name} : changerait d'avis, ${posTxt(LV.intent[k])} → ${posTxt(ip)} si la bougie fermait maintenant.`);
+        set(`int-${k}`, (o.it.why === 'elimine' ? 'Éliminé' : o.it.why === 'arret' ? 'Arrêté' : o.it.why === 'pause' ? 'En pause' : o.it.why === 'veille' ? 'En veille' : o.it.why === 'maintien' ? `Garde sa position (durée minimale)` : o.it.why === 'stop' ? 'Stop : sortirait' : o.it.why === 'objectif' ? 'Objectif : encaisserait' : ch ? `Passerait à ${posTxt(ip)}` : `Resterait ${posTxt(ip)}`), ch ? 'chg pos' : 'chg');
+        set(`why-${k}`, st.stop ? `Arrêté : il a perdu plus de 15 % depuis son plus haut. Il ne retradera qu'avec un nouveau réglage validé sur des données jamais vues. Pour info : ${o.why}` : b.g && b.g.off ? `En veille : son meilleur réglage ne gagne pas sur les données récentes jamais vues (score ${num(b.g.score || 0, 2)}). Il ne trade plus jusqu'à trouver un avantage prouvé. Pour info : ${o.why}` : o.why);
+        if (!b.kind && LV.intent[k] !== undefined && LV.intent[k] !== ip) addLog(`${b.name} : changerait d'avis, ${posTxt(LV.intent[k])} → ${posTxt(ip)} si la bougie fermait maintenant.`);
         LV.intent[k] = ip;
       } else { set(`int-${k}`, '—', 'chg'); set(`why-${k}`, online ? 'Connexion au cours en direct…' : 'Hors ligne : dernier état connu du serveur.'); }
     });
-    const best = s.bots.map((b, k) => k).filter(k => !isTrap(s.bots[k].name)).sort((a, b) => caps[b] - caps[a])[0];
+    const best = s.bots.map((b, k) => k).filter(k => !isWitness(s.bots[k].name)).sort((a, b) => caps[b] - caps[a])[0];
     set('hBest', eur(caps[best])); $('#hBest').previousElementSibling.textContent = `En tête : ${s.bots[best].name}`;
     aiView(th, caps, start);
-    $('#tb').innerHTML = s.bots.map((b, k) => [k, caps[k]]).sort((a, b) => b[1] - a[1]).map(([k, c]) => { const b = s.bots[k], l = b.live; return `<tr><td data-l="Robot"><span class="dot" style="background:${colOf(b.col)}"></span>${esc(b.name)}</td><td data-l="Capital maintenant">${eur(c)}</td><td data-l="Depuis le départ" class="${cls(c / start - 1)}">${pc(c / start - 1)}</td><td data-l="Trades">${+l.tr}</td><td data-l="Réussite">${l.tr ? R(l.wr * 100) + ' %' : '—'}</td><td data-l="Perte max">${R(l.dd * 100)} %</td><td data-l="Score réel">${l.tr >= 10 ? num(l.sh || 0, 2) : '—'}</td><td data-l="Score test">${num(b.test.sh, 2)}</td></tr>`; }).join('');
+    $('#tb').innerHTML = s.bots.map((b, k) => [k, caps[k]]).sort((a, b) => b[1] - a[1]).map(([k, c]) => { const b = s.bots[k], l = b.live; return `<tr><td data-l="Robot"><span class="dot" style="background:${colOf(b.col)}"></span>${esc(b.name)}</td><td data-l="Capital maintenant">${eur(c)}</td><td data-l="Depuis le départ" class="${cls(c / start - 1)}">${pc(c / start - 1)}</td><td data-l="Trades">${+l.tr}</td><td data-l="Réussite">${l.tr ? R(l.wr * 100) + ' %' : '—'}</td><td data-l="Perte max">${R(l.dd * 100)} %</td><td data-l="Score réel">${l.tr >= 10 ? num(l.sh || 0, 2) : '—'}</td><td data-l="Score test">${b.test.sh == null ? '—' : num(b.test.sh, 2)}</td></tr>`; }).join('');
     if (force || now - lastChart > 5000) { lastChart = now; drawChart(caps.map(c => c / start)); }
   }
   function aiView(th, caps, start) {
@@ -368,14 +384,15 @@
   function addLog(t) { LV.logs.unshift({ t: Date.now(), txt: t, live: 1 }); LV.logs = LV.logs.slice(0, 40); renderLog(); }
   function renderLog() {
     const s = S(); if (!s) return;
-    const srv = (s.events || []).map(e => { const nm = s.bots[e.k] ? s.bots[e.k].name : 'Robot'; return e.v !== undefined ? { t: e.t + 36e5, txt: e.v ? `${nm} : mis en veille, aucun avantage prouvé sur les données récentes.` : `${nm} : sort de veille, il a trouvé un réglage qui gagne sur des données jamais vues.` } : e.d ? { t: e.t + 36e5, txt: `${nm} : nouveaux réglages adoptés, nettement meilleurs sur des données jamais vues (score ${num(e.sc, 2)} contre ${num(e.old, 2)}).` } : { t: e.t + 36e5, txt: `${nm} : ${posTxt(e.a)} → ${posTxt(e.b)} à ${usd(e.p)} (trade fictif du serveur).` }; });
+    const fin = (MIN[MK().itv] || 60) * 6e4;   // un mouvement a lieu à la clôture de la bougie
+    const srv = (s.events || []).map(e => { const nm = s.bots[e.k] ? s.bots[e.k].name : 'Robot'; return e.s !== undefined ? { t: e.t + fin, txt: e.s ? `${nm} : arrêté, il a perdu plus de 15 % depuis son plus haut.` : `${nm} : repart avec un nouveau réglage validé sur des données jamais vues.` } : e.v !== undefined ? { t: e.t + fin, txt: e.v ? `${nm} : mis en veille, aucun avantage prouvé sur les données récentes.` : `${nm} : sort de veille, il a trouvé un réglage qui gagne sur des données jamais vues.` } : e.d ? { t: e.t + fin, txt: `${nm} : nouveaux réglages adoptés, nettement meilleurs sur des données jamais vues (score ${num(e.sc, 2)} contre ${num(e.old, 2)}).` } : { t: e.t + fin, txt: `${nm} : ${posTxt(e.a)} → ${posTxt(e.b)} à ${usd(e.p)} (trade fictif du serveur).` }; });
     const all = [...LV.logs, ...srv].sort((a, b) => b.t - a.t).slice(0, 40);
     $('#log').innerHTML = all.length ? all.map(e => `<li><time>${e.live ? hms(e.t) : when(e.t)}</time><span>${esc(e.txt)}</span></li>`).join('') : '<li><time></time><span>Aucun trade pour l\'instant : les robots attendent un signal.</span></li>';
   }
   function drawChart(liveEq) {
     const s = S(), c = $('#cv'); if (!s || !c.clientWidth) return;
     const W = c.clientWidth, H = c.clientHeight, dpr = devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr; const x = c.getContext('2d'); x.scale(dpr, dpr);
-    const series = s.bots.map((b, k) => ({ v: [...s.hist.map(h => h[k + 1] ?? 1), ...(liveEq ? [liveEq[k]] : [])], col: colOf(b.col), dash: isTrap(b.name) ? [2, 3] : [], w: b.col === 'ink' ? 2.6 : 1.8 }));
+    const series = s.bots.map((b, k) => ({ v: [...s.hist.map(h => h[k + 1] ?? 1), ...(liveEq ? [liveEq[k]] : [])], col: colOf(b.col), dash: isWitness(b.name) ? [2, 3] : [], w: b.col === 'ink' ? 2.6 : 1.8 }));
     if (series[0].v.length < 2) { x.fillStyle = cssv('--mut'); x.font = '15px system-ui'; x.fillText('Les courbes se dessinent au fil des heures.', 12, 30); return; }
     let lo = 1e9, hi = -1e9; for (const sr of series) for (const v of sr.v) { if (v < lo) lo = v; if (v > hi) hi = v; }
     const pad = (hi - lo) * .08 || .004; lo = Math.min(lo - pad, .998); hi = Math.max(hi + pad, 1.002);

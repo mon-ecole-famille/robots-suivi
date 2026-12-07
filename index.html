@@ -175,7 +175,14 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <li><b>Durée minimale</b> : chaque robot garde un trade un nombre minimal de bougies, qu'il apprend lui-même, sauf si son stop est touché.</li>
 <li><b>Mise selon le risque</b> : quand le marché s'agite, le robot mise une plus petite part de son capital (de 10 % à 100 %).</li>
 <li><b>Veille</b> : à chaque revue hebdomadaire, un robot ne trade que si, sur des données récentes jamais vues, son score dépasse 0,5 avec au moins 10 trades et un gain net après frais. Sinon il arrête de trader. Il continue d'apprendre et reprend dès qu'il trouve un avantage prouvé. Ne rien faire vaut mieux que perdre en frais.</li>
-<li><b>Pause de sécurité</b> : un robot qui perd 5 % en 24 h coupe sa position et attend la fenêtre suivante.</li></ul></details>
+<li><b>Pause de sécurité</b> : un robot qui perd 5 % en 24 h coupe sa position et attend la fenêtre suivante.</li>
+<li><b>Arrêt dur</b> : un robot qui perd plus de 15 % depuis son plus haut est « Arrêté ». Il ne retrade qu'avec un nouveau réglage validé sur des données jamais vues, au plus tôt le lendemain.</li>
+<li><b>Score net de frais</b> : le score qui sert à choisir les réglages compte tous les frais. Trader sans arrêt ne paie plus.</li>
+<li><b>Témoin Hasard</b> : un robot joue au hasard avec les mêmes frais. Ceux qui ne le battent pas n'ont rien appris. Sur un seul marché, il peut gagner par chance : regarde plusieurs marchés et plusieurs semaines.</li></ul></details>
+<details><summary>Hasard, Allocateur et robots arrêtés</summary>
+<p><b>Hasard</b> et <b>Allocateur</b> sont arrivés le 7 décembre 2026 avec 10 000 € fictifs par marché. Les autres robots cryptos ont démarré le 26 novembre : ne compare pas directement leurs capitaux. La ligne « Face à Hasard » fait la comparaison juste, sur la même période.</p>
+<p>L'<b>Allocateur</b> apprend en temps réel, avec des limites : à chaque passage, il donne plus d'argent aux robots actifs qui ont bien marché ces 7 derniers jours pour le risque pris. Au plus 25 % par robot, au moins 20 % en liquide, rien aux robots en veille ou arrêtés. Les frais de chaque changement sont comptés. Quand tous les robots sont en veille, il garde tout en liquide.</p>
+<p>Un robot <b>Arrêté</b> a perdu plus de 15 % depuis son plus haut : sa position est fermée et il ne joue plus, pour qu'une mauvaise série ne devienne pas une catastrophe.</p></details>
 <details><summary>Les informations utilisées</summary>
 <ul><li><b>Prix</b> : les cours de clôture de chaque bougie (Binance).</li>
 <li><b>Volumes</b> : un volume inhabituel signale souvent qu'un mouvement est sérieux.</li>
@@ -184,7 +191,7 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <li><b>Le BTC</b> : les autres cryptos suivent souvent le BTC avec un léger retard. L'IA le surveille pour ETH, SOL, BNB, XRP et DOGE.</li>
 <li><b>L'heure et le jour</b> : l'activité change selon l'ouverture des marchés en Asie, en Europe et aux États-Unis, et le week-end.</li></ul>
 <p>Le robot Flux acheteurs et l'IA s'en servent directement. Les autres robots restent volontairement simples, pour servir de comparaison.</p></details>
-<details><summary>Les 9 robots</summary><ul id="guideBots"></ul></details>
+<details><summary>Les 11 robots</summary><ul id="guideBots"></ul></details>
 <details><summary>Comprendre l'IA</summary>
 <p>L'IA est un réseau de neurones TensorFlow.js. Elle regarde 34 informations : les 20 dernières variations du cours, la volatilité, l'écart à la moyenne, le RSI, le volume, le flux acheteurs, le mouvement du BTC, l'heure, le jour et le taux de financement. Elle en déduit la probabilité que le cours soit plus haut 4 bougies plus tard (4 heures, ou 1 heure dans l'arène risquée).</p>
 <p>Elle n'achète que si cette probabilité dépasse assez 50 %, et ne vend que si elle tombe assez en dessous. Ce seuil, visible sur la jauge, est lui-même réglé par l'apprentissage. Son « cerveau » est réentraîné chaque jour sur toutes les bougies connues, et c'est exactement ce cerveau que ton téléphone utilise ici en direct.</p></details>
@@ -200,7 +207,7 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <li><b>Achat-conservation</b> : ce qu'aurait donné le simple fait de garder l'actif (crypto, indice, or ou devise). Un robot utile doit faire mieux, avec moins de risque.</li></ul></details>
 <details><summary>L'arène risquée (15 min, levier ×3)</summary>
 <p>Les onglets « risqué » font trader les mêmes robots sur des bougies de 15 minutes, avec un effet de levier ×3 : chaque variation du cours compte triple, en gain comme en perte, frais compris. Le serveur les fait réapprendre toutes les 30 minutes sur les cours les plus récents.</p>
-<p>Un robot dont le capital tombe à zéro est éliminé. L'apprentissage pénalise les grosses chutes, donc les robots apprennent aussi à doser le risque. C'est l'arène la plus instructive, mais aussi la plus dangereuse : un résultat brillant ici sur quelques jours ne prouve rien.</p></details>
+<p>Un robot dont le capital tombe à zéro est éliminé. Pour limiter la casse, la taille des positions est réduite quand le marché s'agite, afin de viser au plus 3 % de variation par jour. L'apprentissage pénalise les grosses chutes, donc les robots apprennent aussi à doser le risque. C'est l'arène la plus instructive, mais aussi la plus dangereuse : un résultat brillant ici sur quelques jours ne prouve rien.</p></details>
 <details><summary>Le piège des 95 % de réussite</summary>
 <p>Le robot « Piège 95 % » prend un tout petit gain dès qu'il peut et laisse courir les pertes. Il gagne presque toujours, mais chaque perte efface des dizaines de gains. Juge donc les robots sur leur capital, leur score test et leur perte max, jamais sur leur seul taux de réussite.</p></details>
 <details><summary>Sécurité</summary>
