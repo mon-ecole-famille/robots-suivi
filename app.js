@@ -41,13 +41,15 @@
   const enc = new TextEncoder(), dec = new TextDecoder();
   const b64 = u => { const a = new Uint8Array(u); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
   const ub64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  async function derive(pin, salt) {
+  /* Nouveaux coffres : 600 000 tours ; les coffres créés avant gardent leurs 310 000 tours et s'ouvrent toujours. */
+  const ITER = 600000, ITER_ANCIEN = 310000;
+  async function derive(pin, salt, iterations) {
     const base = await crypto.subtle.importKey('raw', enc.encode(pin), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
   async function seal(obj) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, KEY, enc.encode(JSON.stringify(obj))); return JSON.stringify({ iv: b64(iv), ct: b64(ct) }); }
   async function unseal(s) { const o = JSON.parse(s); const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub64(o.iv) }, KEY, ub64(o.ct)); return JSON.parse(dec.decode(pt)); }
-  function wipe() { for (const k of ['rs-vault', 'rs-salt', 'rs-cache', 'rs-tries', 'robots-token', 'robots-data']) ls.del(k); }
+  function wipe() { for (const k of ['rs-vault', 'rs-salt', 'rs-cache', 'rs-tries', 'rs-iter', 'rs-txt', 'robots-token', 'robots-data']) ls.del(k); }
 
   let KEY = null, TOKEN = null, DATA = null, SYM = 'BTCUSDT', online = navigator.onLine, E = null, TF = null, hiddenAt = 0;
   const timers = [];
@@ -58,7 +60,17 @@
     show('vLogin'); $('#keyPart').hidden = !!migrating; $('#tokRow').hidden = !!migrating; $('#migr').hidden = !migrating;
     $('#lErr').textContent = ''; $('#pin1').value = $('#pin2').value = '';
   }
-  function showLock(msg) { show('vLock'); $('#pinU').value = ''; $('#uErr').textContent = msg || ''; setTimeout(() => $('#pinU').focus(), 50); }
+  /* Code : 6 chiffres au minimum (10 ou plus conseillés), ou 8 caractères s'il contient des lettres. */
+  function badCode(p) {
+    if (p.length > 64) return 'Code trop long : 64 caractères au maximum.';
+    if (!/^\d+$/.test(p)) return p.length < 8 ? 'Un code avec des lettres doit faire au moins 8 caractères.' : '';
+    if (p.length < 6) return 'Le code doit faire au moins 6 chiffres (10 ou plus, c\'est mieux).';
+    if (/^(\d)\1+$/.test(p) || '012345678901234567890123456789'.includes(p) || '987654321098765432109876543210'.includes(p)) return 'Code trop facile à deviner : évite 000000 ou 123456.';
+    return '';
+  }
+  const clavier = (ids, txt) => ids.forEach(id => { $(id).inputMode = txt ? 'text' : 'numeric'; });
+  $('#pinTxt').onchange = () => clavier(['#pin1', '#pin2'], $('#pinTxt').checked);
+  function showLock(msg) { show('vLock'); clavier(['#pinU'], ls.get('rs-txt') === '1'); $('#pinU').value = ''; $('#uErr').textContent = msg || ''; setTimeout(() => $('#pinU').focus(), 50); }
 
   async function fetchJSON(path, raw) {
     let r;
@@ -69,9 +81,10 @@
     if (!r.ok) throw new Error('reseau');
     return raw ? r.text() : r.json();
   }
-  const ERR = { cle: 'GitHub ne reconnaît pas cette clé : recopie-la entière (elle commence par ghp_).', acces: 'Cette clé n\'a pas accès à tes dépôts privés : recrée-la avec « Créer ma clé ».', reseau: 'Pas de connexion : réessaie quand tu as du réseau.' };
+  const ERR = { cle: 'GitHub ne reconnaît pas cette clé : recopie-la entière (elle commence par github_pat_). Si elle a expiré, crées-en une nouvelle.', forme: 'Ce n\'est pas une clé GitHub : elle doit commencer par github_pat_.', acces: 'Cette clé ne peut pas lire robots-trader. Sur GitHub, vérifie : Repository access → Only select repositories → robots-trader, puis Permissions → Contents → Read-only.', reseau: 'Pas de connexion : réessaie quand tu as du réseau.' };
 
-  $('#aKey').onclick = () => { $('#aKey').href = 'https://github.com/settings/tokens/new?scopes=repo&description=' + encodeURIComponent('Suivi robots ' + new Date().toLocaleString('fr-FR').replace(/[/:]/g, '-')); };
+  /* Clé « fine-grained » : lecture seule, sur le seul dépôt robots-trader. Nom daté, pour qu'il soit unique. */
+  $('#aKey').onclick = () => { $('#aKey').href = 'https://github.com/settings/personal-access-tokens/new?name=' + encodeURIComponent('Suivi robots ' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')) + '&description=' + encodeURIComponent('Lecture seule des résultats des robots'); };
   $('#bPaste').onclick = async () => { try { $('#tok').value = (await navigator.clipboard.readText()).trim(); $('#lErr').textContent = ''; } catch (e) { $('#lErr').textContent = 'Collage automatique refusé : appui long dans la case, puis « Coller ».'; } };
 
   $('#fLogin').onsubmit = async e => {
@@ -80,8 +93,8 @@
     const tok = migrating ? (ls.get('robots-token') || '') : $('#tok').value.replace(/[\s"'`]/g, '');
     const p1 = $('#pin1').value, p2 = $('#pin2').value;
     if (!tok) { $('#lErr').textContent = 'Colle d\'abord ta clé.'; return; }
-    if (!/^\d{6}$/.test(p1)) { $('#lErr').textContent = 'Le code doit faire exactement 6 chiffres.'; return; }
-    if (/^(\d)\1{5}$/.test(p1) || '0123456789'.includes(p1) || '9876543210'.includes(p1)) { $('#lErr').textContent = 'Code trop facile à deviner : évite 000000 ou 123456.'; return; }
+    if (!migrating && !/^(github_pat_|ghp_)\w{20,}$/.test(tok)) { $('#lErr').textContent = ERR.forme; return; }
+    const bad = badCode(p1); if (bad) { $('#lErr').textContent = bad; return; }
     if (p1 !== p2) { $('#lErr').textContent = 'Les deux codes ne sont pas identiques.'; return; }
     $('#lErr').textContent = 'Vérification de la clé…';
     TOKEN = tok;
@@ -89,8 +102,8 @@
     catch (x) { TOKEN = null; $('#lErr').textContent = ERR[x.message] || ERR.reseau; return; }
     $('#lErr').textContent = 'Chiffrement…';
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    KEY = await derive(p1, salt);
-    ls.set('rs-salt', b64(salt)); ls.set('rs-vault', await seal({ tok })); ls.set('rs-tries', '0');
+    KEY = await derive(p1, salt, ITER);
+    ls.set('rs-salt', b64(salt)); ls.set('rs-iter', String(ITER)); ls.set('rs-txt', /^\d+$/.test(p1) ? '0' : '1'); ls.set('rs-vault', await seal({ tok })); ls.set('rs-tries', '0');
     await saveCache(); ls.del('robots-token'); ls.del('robots-data');
     $('#tok').value = $('#pin1').value = $('#pin2').value = '';
     enterApp();
@@ -99,10 +112,10 @@
   $('#fLock').onsubmit = async e => {
     e.preventDefault();
     const pin = $('#pinU').value; $('#pinU').value = '';
-    if (!/^\d{6}$/.test(pin)) { $('#uErr').textContent = 'Le code fait 6 chiffres.'; return; }
+    if (pin.length < 6) { $('#uErr').textContent = 'Ton code fait au moins 6 caractères.'; return; }
     $('#uErr').textContent = 'Déverrouillage…';
     try {
-      KEY = await derive(pin, ub64(ls.get('rs-salt')));
+      KEY = await derive(pin, ub64(ls.get('rs-salt')), +ls.get('rs-iter') || ITER_ANCIEN);
       TOKEN = (await unseal(ls.get('rs-vault'))).tok;
     } catch (x) {
       KEY = null; TOKEN = null;
@@ -115,6 +128,8 @@
     enterApp();
   };
   $('#bForget').onclick = () => { wipe(); showLogin(false); };
+  /* Remplacer la clé : le coffre actuel n'est remplacé qu'une fois la nouvelle clé vérifiée. */
+  $('#bNewKey').onclick = () => { lock(true); showLogin(false); $('#lErr').textContent = 'Ta clé actuelle reste en place tant que la nouvelle n\'est pas validée.'; scrollTo(0, 0); };
   $('#bLock').onclick = () => lock();
   $('#bOut').onclick = () => { lock(true); wipe(); showLogin(false); $('#lErr').textContent = 'Déconnecté. Tout a été effacé de ce téléphone.'; };
   $('#bRef').onclick = () => refresh();
@@ -373,7 +388,7 @@
 
   /* ---------- Cycle de vie ---------- */
   function enterApp() {
-    show('vApp'); viewKey = ''; buildView(); refresh();
+    show('vApp'); viewKey = ''; $('#oldKey').hidden = !/^ghp_/.test(TOKEN || ''); buildView(); refresh();
     timers.push(setInterval(() => tick(false), 1000), setInterval(refresh, 120000));
   }
   addEventListener('online', () => { if (TOKEN) { setNet(true); refresh(); } });

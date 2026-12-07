@@ -29,7 +29,7 @@ h1{font-size:clamp(28px,5vw,40px)}h2{font-size:22px;margin-bottom:6px}h3{font-si
 .pill i{width:8px;height:8px;border-radius:50%;background:var(--g)}.pill.off i{background:var(--bad)}
 button,input{font:600 16px system-ui,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 button{padding:0 16px;cursor:pointer}button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}button.on{background:var(--g);color:#fff;border-color:var(--g)}
-input{width:100%;padding:0 12px;font-weight:400}input.pin{font-size:28px;letter-spacing:.4em;text-align:center}
+input{width:100%;padding:0 12px;font-weight:400}input.pin{font-size:26px;letter-spacing:.2em;text-align:center}input[type=checkbox]{width:22px;min-height:22px;flex:none;accent-color:var(--g)}
 .btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:10px;font-weight:700;text-decoration:none;background:var(--g);color:#fff}
 button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -71,9 +71,9 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <section id="vLock" class="solo" hidden>
 <img class="logo" src="icon-192.png" alt="">
 <h1>Appli verrouillée</h1>
-<p class="sub">Entre ton code à 6 chiffres.</p>
+<p class="sub">Entre ton code.</p>
 <form id="fLock" style="margin-top:18px">
-<input id="pinU" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="Code à 6 chiffres" required>
+<input id="pinU" class="pin" type="password" inputmode="numeric" maxlength="64" autocomplete="off" aria-label="Code de l'appli" required>
 <button class="p" style="width:100%;margin-top:12px">Déverrouiller</button>
 <div class="err" id="uErr"></div>
 </form>
@@ -86,20 +86,25 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <div id="keyPart">
 <p class="sub">Une seule fois sur ce téléphone :</p>
 <ol style="margin-top:12px">
-<li>Touche « Créer ma clé ». Choisis <b>No expiration</b>, descends tout en bas et touche <b>Generate token</b>.</li>
-<li>Touche l'icône copier à côté de la clé (elle commence par <b>ghp_</b>).</li>
+<li>Touche « Créer ma clé » : GitHub s'ouvre. Si la case <b>Resource owner</b> apparaît, choisis <b>mon-ecole-famille</b>.</li>
+<li><b>Expiration</b> : choisis <b>90 days</b>.</li>
+<li><b>Repository access</b> : choisis <b>Only select repositories</b>, puis coche <b>robots-trader</b> et rien d'autre.</li>
+<li><b>Permissions</b> : ajoute <b>Contents</b> et laisse-la sur <b>Read-only</b>.</li>
+<li>Touche <b>Generate token</b>, puis l'icône copier (la clé commence par <b>github_pat_</b>).</li>
 <li>Reviens ici, touche « Coller », choisis ton code et valide.</li>
 </ol>
-<a class="btn" id="aKey" href="https://github.com/settings/tokens/new?scopes=repo&amp;description=Suivi%20robots" target="_blank" rel="noopener noreferrer" style="margin-top:16px">Créer ma clé</a>
+<p class="note">Cette clé ne peut que lire les résultats des robots, rien d'autre, et s'éteint toute seule au bout de 90 jours.</p>
+<a class="btn" id="aKey" href="https://github.com/settings/personal-access-tokens/new?name=Suivi%20robots&amp;description=Lecture%20seule%20des%20r%C3%A9sultats%20des%20robots" target="_blank" rel="noopener noreferrer" style="margin-top:16px">Créer ma clé</a>
 </div>
-<p class="sub" id="migr" hidden>Nouvelle sécurité : choisis un code à 6 chiffres. Il protégera l'appli et chiffrera ta clé sur ce téléphone.</p>
+<p class="sub" id="migr" hidden>Nouvelle sécurité : choisis un code. Il protégera l'appli et chiffrera ta clé sur ce téléphone.</p>
 <form id="fLogin" style="margin-top:18px">
 <div id="tokRow"><label for="tok" class="note">Clé d'accès</label>
-<div class="ctl" style="flex-wrap:nowrap"><input id="tok" type="password" autocomplete="off" placeholder="ghp_…"><button type="button" id="bPaste">Coller</button></div></div>
-<label for="pin1" class="note" style="display:block;margin-top:14px">Choisis un code à 6 chiffres</label>
-<input id="pin1" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>
+<div class="ctl" style="flex-wrap:nowrap"><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…"><button type="button" id="bPaste">Coller</button></div></div>
+<label for="pin1" class="note" style="display:block;margin-top:14px">Choisis un code : 6 chiffres au minimum, 10 ou plus conseillés</label>
+<label class="note" style="display:flex;align-items:center;gap:8px;margin:6px 0"><input id="pinTxt" type="checkbox"> Utiliser aussi des lettres (encore plus sûr)</label>
+<input id="pin1" class="pin" type="password" inputmode="numeric" maxlength="64" autocomplete="off" required>
 <label for="pin2" class="note" style="display:block;margin-top:10px">Confirme le code</label>
-<input id="pin2" class="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required>
+<input id="pin2" class="pin" type="password" inputmode="numeric" maxlength="64" autocomplete="off" required>
 <button class="p" style="width:100%;margin-top:14px">Valider</button>
 <div class="err" id="lErr"></div>
 </form>
@@ -112,6 +117,13 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <h1>Mes robots</h1>
 <div class="ctl"><span class="pill" id="net"><i></i><span>En ligne</span></span><button id="bLock" style="min-height:36px;font-size:14px">Verrouiller</button></div>
 </div></header>
+
+<section class="band mist" id="oldKey" hidden style="padding-block:14px"><div class="w">
+<h3>Remplace ta clé GitHub</h3>
+<p class="sub">Ta clé actuelle (ghp_…) peut lire et modifier tous tes dépôts privés, sans limite de durée. Une nouvelle clé ne pourra que lire les résultats des robots.</p>
+<div class="ctl" style="margin-top:10px"><button class="p" id="bNewKey">Remplacer ma clé</button></div>
+<p class="note">Ensuite, supprime l'ancienne : guide « Remplacer ma clé », en bas de page.</p>
+</div></section>
 
 <section class="band hero"><div class="w">
 <div class="k"><small id="pxLbl">BTC en direct</small><span class="big" id="hPx">—</span></div>
@@ -193,10 +205,17 @@ ol{padding-left:20px;margin:8px 0 0}li{margin-bottom:6px}
 <p>Le robot « Piège 95 % » prend un tout petit gain dès qu'il peut et laisse courir les pertes. Il gagne presque toujours, mais chaque perte efface des dizaines de gains. Juge donc les robots sur leur capital, leur score test et leur perte max, jamais sur leur seul taux de réussite.</p></details>
 <details><summary>Sécurité</summary>
 <ul><li>Ton dépôt de robots est privé : personne d'autre ne voit le code, les réglages appris ni les résultats.</li>
-<li>Cette appli est verrouillée par ton code à 6 chiffres. Ta clé GitHub et les résultats enregistrés sont chiffrés (AES-256) avec ce code sur ton téléphone.</li>
+<li>Cette appli est verrouillée par ton code. Ta clé GitHub et les résultats enregistrés sont chiffrés (AES-256) avec ce code sur ton téléphone. Un code de 6 chiffres peut être deviné par un pirate qui copierait la mémoire du téléphone : préfère 10 chiffres ou plus, ou des lettres.</li>
 <li>L'appli se reverrouille après 5 minutes en arrière-plan. Après 5 codes faux, tout est effacé.</li>
 <li>Le code des robots est lu directement dans ton dépôt privé, uniquement après déverrouillage. Il n'est jamais publié.</li>
-<li>Si tu perds ton téléphone, supprime la clé sur github.com/settings/tokens : l'appli ne pourra plus rien lire.</li></ul></details>
+<li>La bibliothèque de l'IA (TensorFlow.js) est vérifiée par empreinte : si quelqu'un la modifie, ton téléphone refuse de l'exécuter.</li>
+<li>Si tu perds ton téléphone, supprime la clé sur <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">la page des clés GitHub</a> : l'appli ne pourra plus rien lire.</li></ul></details>
+<details><summary>Remplacer ma clé</summary>
+<p>À faire une fois si ta clé commence par <b>ghp_</b>, puis tous les 90 jours quand la clé expire.</p>
+<ol><li>Touche « Se déconnecter » en bas de page (ou « Remplacer ma clé » en haut), puis suis les étapes affichées pour créer la nouvelle clé. Profites-en pour choisir un code plus long.</li>
+<li>Vérifie que l'appli affiche bien tes robots.</li>
+<li>Ouvre <a href="https://github.com/settings/tokens" target="_blank" rel="noopener noreferrer">github.com/settings/tokens</a> : c'est la liste de tes anciennes clés, dites « classic ».</li>
+<li>À côté de chaque clé « Suivi robots… », touche <b>Delete</b>, puis confirme. L'ancienne clé ne sert alors plus à rien, même si quelqu'un l'a copiée.</li></ol></details>
 <details><summary>En ligne et hors ligne</summary>
 <p>En ligne, les cours arrivent en direct et les résultats du serveur sont relus toutes les 2 minutes. Hors ligne, l'appli s'ouvre quand même, avec les derniers résultats enregistrés et leur date. Les calculs à la seconde reprennent dès le retour du réseau.</p></details>
 <details><summary>Avant de passer à l'argent réel</summary>
