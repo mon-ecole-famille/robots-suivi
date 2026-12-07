@@ -4,6 +4,8 @@
   const OWNER = 'mon-ecole-famille', REPO = 'robots-trader';
   const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
   const TFJS = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
+  /* Empreinte du fichier officiel (paquet npm @tensorflow/tfjs 4.22.0) : s'il est modifié d'un octet, le navigateur refuse de l'exécuter. */
+  const TFJS_SRI = 'sha384-vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre';
   const LOCK_AFTER = 5 * 60e3, MAX_TRIES = 5;
   const $ = s => document.querySelector(s), R = Math.round;
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -197,14 +199,14 @@
   }
 
   /* ---------- Moteur et IA (chargés depuis le dépôt privé) ---------- */
-  const loadScript = src => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+  const loadScript = (src, sri) => new Promise((ok, ko) => { const s = document.createElement('script'); if (sri) { s.integrity = sri; s.crossOrigin = 'anonymous'; } s.src = src; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
   let enginePromise = null;
   function loadEngine() {
     if (!enginePromise) enginePromise = (async () => {
       const code = await fetchJSON('engine.js?ref=main', true);
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       await loadScript(url); URL.revokeObjectURL(url); E = window.Engine;
-      try { await loadScript(TFJS); TF = window.tf; await TF.setBackend('cpu'); } catch (x) { TF = null; }
+      try { await loadScript(TFJS, TFJS_SRI); TF = window.tf; await TF.setBackend('cpu'); } catch (x) { TF = null; }
     })().catch(x => { enginePromise = null; throw x; });
     return enginePromise;
   }
