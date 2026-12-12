@@ -184,7 +184,7 @@
 <div class="row"><span>Score réel / test</span><span>${ovf(b)}</span></div>${b.vsHasard != null ? `
 <div class="row"><span>Face à Hasard</span><span class="${cls(b.vsHasard)}">${b.vsHasard >= 0 ? '+' : ''}${num(b.vsHasard * 100)} points</span></div>` : ''}
 <div class="why" id="why-${k}"></div>
-<details><summary>Comment je décide</summary><p class="note">${esc(infoOf(b.name))}</p><p class="note">${esc(b.kind ? partsTxt(b, s) : settings(k, b.g || {}))}</p><p class="note">${b.kind ? `Départ le ${when(b.since)}` : `Réglages adoptés ${b.since ? 'le ' + when(b.since) : 'au départ'}. Score test : ${num(b.test.sh || 0, 2)}`} · ${b.live.tr} trade${b.live.tr > 1 ? 's' : ''} fictif${b.live.tr > 1 ? 's' : ''} depuis le départ.</p></details>
+<details><summary>Comment je décide</summary><p class="note">${esc(infoOf(b.name))}</p><p class="note">${esc(b.kind ? partsTxt(b, s) : settings(k, b.g || {}))}</p><p class="note">${b.kind ? `Départ le ${when(b.since)}` : `Réglages adoptés ${b.since ? 'le ' + when(b.since) : 'au départ'}. Score test : ${num(b.test.sh || 0, 2)}`} · ${b.live.tr} trade${b.live.tr > 1 ? 's' : ''} fictif${b.live.tr > 1 ? 's' : ''} depuis le départ.</p>${b.revue ? `<p class="note">${esc(revueTxt(b))}</p>` : ''}</details>
 </article>`).join('');
       $('#leg').innerHTML = s.bots.map(b => `<span><i style="background:${colOf(b.col)}"></i>${esc(b.name)}</span>`).join('');
       renderLog(); drawChart();
@@ -192,6 +192,13 @@
     tick(true);
   }
   $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.s !== SYM) { SYM = b.dataset.s; viewKey = ''; buildView(); startLive(); } };
+
+  /* Depuis la dernière revue : ce que promettait le score test, et ce qui s'est vraiment passé (frais compris). */
+  function revueTxt(b) {
+    const r = b.revue, debut = `Depuis la revue du ${when(r.t)} : ${pc(r.ret)} en réel, ${r.tr} trade${r.tr > 1 ? 's' : ''}`;
+    if (b.kind) return debut + '.';
+    return `${debut}${r.sh != null ? `, score réel ${num(r.sh, 2)}` : ''}. À cette revue, son score test était ${r.test == null ? '—' : num(r.test, 2)}${r.veille ? ' et il a été mis en veille' : ''}. Si les deux se ressemblent semaine après semaine, le test est fiable.`;
+  }
 
   /* Comment l'Allocateur a réparti son argent. */
   function partsTxt(b, s) {
